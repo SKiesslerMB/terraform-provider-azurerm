@@ -40,6 +40,8 @@ output "compliance_status" {
 
 * `content_uri` - The content URI where the Guest Configuration package is stored.
 
+* `content_managed_identity` - The resource ID of the user-assigned managed identity used to authenticate with the content stored at the `content_uri`.
+
 * `assignment_hash` - Combined hash of the configuration package and parameters.
 
 * `compliance_status` - A value indicating compliance status of the machine for the assigned guest configuration. Possible return values are `Compliant`, `NonCompliant` and `Pending`.

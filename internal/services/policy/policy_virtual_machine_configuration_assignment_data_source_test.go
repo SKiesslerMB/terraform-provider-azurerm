@@ -28,6 +28,20 @@ func TestAccPolicyVirtualMachineConfigurationAssignmentDataSource_basic(t *testi
 	})
 }
 
+func TestAccPolicyVirtualMachineConfigurationAssignmentDataSource_contentManagedIdentity(t *testing.T) {
+	data := acceptance.BuildTestData(t, "data.azurerm_policy_virtual_machine_configuration_assignment", "test")
+	r := PolicyVirtualMachineConfigurationAssignmentDataSource{}
+
+	data.DataSourceTest(t, []acceptance.TestStep{
+		{
+			Config: r.contentManagedIdentity(data),
+			Check: acceptance.ComposeTestCheckFunc(
+				check.That(data.ResourceName).Key("content_managed_identity").Exists(),
+			),
+		},
+	})
+}
+
 func (r PolicyVirtualMachineConfigurationAssignmentDataSource) templateBase(data acceptance.TestData) string {
 	return fmt.Sprintf(`
 provider "azurerm" {
@@ -158,4 +172,41 @@ data "azurerm_policy_virtual_machine_configuration_assignment" "test" {
   virtual_machine_name = azurerm_windows_virtual_machine.test.name
 }
 `, r.template(data))
+}
+
+func (r PolicyVirtualMachineConfigurationAssignmentDataSource) contentManagedIdentity(data acceptance.TestData) string {
+	return fmt.Sprintf(`
+%s
+
+resource "azurerm_user_assigned_identity" "test" {
+  name                = "acctestmi-%d"
+  location            = azurerm_resource_group.test.location
+  resource_group_name = azurerm_resource_group.test.name
+}
+
+resource "azurerm_policy_virtual_machine_configuration_assignment" "test" {
+  name               = "WhitelistedApplication"
+  location           = azurerm_windows_virtual_machine.test.location
+  virtual_machine_id = azurerm_windows_virtual_machine.test.id
+
+  configuration {
+    version                  = "1.1.1.1"
+    assignment_type          = "ApplyAndAutoCorrect"
+    content_hash             = upper("db4d5cd43c59c756f9beb1f029c858bc341587bf75332288270a26493565f058")
+    content_uri              = "https://testcontenturi/package"
+    content_managed_identity = azurerm_user_assigned_identity.test.id
+
+    parameter {
+      name  = "[InstalledApplication]bwhitelistedapp;Name"
+      value = "NotePad,sql"
+    }
+  }
+}
+
+data "azurerm_policy_virtual_machine_configuration_assignment" "test" {
+  name                 = azurerm_policy_virtual_machine_configuration_assignment.test.name
+  resource_group_name  = azurerm_resource_group.test.name
+  virtual_machine_name = azurerm_windows_virtual_machine.test.name
+}
+`, r.template(data), data.RandomInteger)
 }

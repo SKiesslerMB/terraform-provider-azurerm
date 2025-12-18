@@ -116,6 +116,40 @@ resource "azurerm_policy_virtual_machine_configuration_assignment" "example" {
 }
 ```
 
+## Example Usage with Private Package and Managed Identity
+
+```hcl
+resource "azurerm_resource_group" "example" {
+  name     = "example-gca"
+  location = "West Europe"
+}
+
+resource "azurerm_user_assigned_identity" "example" {
+  name                = "example-identity"
+  location            = azurerm_resource_group.example.location
+  resource_group_name = azurerm_resource_group.example.name
+}
+
+resource "azurerm_policy_virtual_machine_configuration_assignment" "example" {
+  name               = "CustomPackage"
+  location           = azurerm_windows_virtual_machine.example.location
+  virtual_machine_id = azurerm_windows_virtual_machine.example.id
+
+  configuration {
+    assignment_type          = "ApplyAndAutoCorrect"
+    version                  = "1.0.0"
+    content_hash             = "DB4D5CD43C59C756F9BEB1F029C858BC341587BF75332288270A26493565F058"
+    content_uri              = "https://privatestorageaccount.blob.core.windows.net/packages/package.zip"
+    content_managed_identity = azurerm_user_assigned_identity.example.id
+
+    parameter {
+      name  = "RolesToInstall"
+      value = "IIS-WebServer"
+    }
+  }
+}
+```
+
 ## Arguments Reference
 
 The following arguments are supported:
@@ -141,6 +175,10 @@ A `configuration` block supports the following:
 * `content_uri` - (Optional) The content URI where the Guest Configuration package is stored.
 
 ~> **Note:** When deploying a Custom Guest Configuration package the `content_hash` and `content_uri` fields must be defined. For Built-in Guest Configuration packages, such as the `AzureWindowsBaseline` package, the `content_hash` and `content_uri` should not be defined, rather these fields will be returned after the Built-in Guest Configuration package has been provisioned. For more information on guest configuration assignments please see the [product documentation](https://docs.microsoft.com/azure/governance/policy/concepts/guest-configuration-assignments).
+
+* `content_managed_identity` - (Optional) The resource ID of the user-assigned managed identity used to authenticate with the content stored at the `content_uri`. 
+
+~> **Note:** The identity must have read access to the Guest Configuration package stored at the content URI. This should only be used with Custom Guest Configuration packages where the `content_uri` requires azure authentication.
 
 * `parameter` - (Optional) One or more `parameter` blocks as defined below which define what configuration parameters and values against.
 

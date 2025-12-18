@@ -94,6 +94,12 @@ func resourcePolicyVirtualMachineConfigurationAssignmentSchema() map[string]*plu
 						ValidateFunc: validation.IsURLWithScheme([]string{"http", "https"}),
 					},
 
+					"content_managed_identity": {
+						Type:         pluginsdk.TypeString,
+						Optional:     true,
+						ValidateFunc: commonids.ValidateUserAssignedIdentityID,
+					},
+
 					"parameter": {
 						Type:     pluginsdk.TypeSet,
 						Optional: true,
@@ -165,6 +171,7 @@ func resourcePolicyVirtualMachineConfigurationAssignmentCreateUpdate(d *pluginsd
 		if strings.Contains(strings.ToLower(*guestConfiguration.ContentUri), "oaasguestconfig") {
 			assignment.Properties.GuestConfiguration.ContentHash = nil
 			assignment.Properties.GuestConfiguration.ContentUri = nil
+			assignment.Properties.GuestConfiguration.ContentManagedIdentity = nil
 		}
 	}
 
@@ -255,6 +262,10 @@ func expandGuestConfigurationAssignment(input []interface{}, name string) *guest
 		result.ContentUri = pointer.To(v.(string))
 	}
 
+	if v, ok := v["content_managed_identity"]; ok && v.(string) != "" {
+		result.ContentManagedIdentity = pointer.To(v.(string))
+	}
+
 	return &result
 }
 
@@ -291,13 +302,18 @@ func flattenGuestConfigurationAssignment(input *guestconfigurationassignments.Gu
 	if input.ContentUri != nil {
 		contentUri = *input.ContentUri
 	}
+	var contentManagedIdentity string
+	if input.ContentManagedIdentity != nil {
+		contentManagedIdentity = *input.ContentManagedIdentity
+	}
 	return []interface{}{
 		map[string]interface{}{
-			"assignment_type": string(assignmentType),
-			"content_hash":    contentHash,
-			"content_uri":     contentUri,
-			"parameter":       flattenGuestConfigurationAssignmentConfigurationParameters(input.ConfigurationParameter),
-			"version":         version,
+			"assignment_type":          string(assignmentType),
+			"content_hash":             contentHash,
+			"content_uri":              contentUri,
+			"content_managed_identity": contentManagedIdentity,
+			"parameter":                flattenGuestConfigurationAssignmentConfigurationParameters(input.ConfigurationParameter),
+			"version":                  version,
 		},
 	}
 }

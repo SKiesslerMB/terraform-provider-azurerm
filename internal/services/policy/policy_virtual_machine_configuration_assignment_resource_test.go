@@ -72,6 +72,21 @@ func TestAccPolicyVirtualMachineConfigurationAssignment_update(t *testing.T) {
 	})
 }
 
+func TestAccPolicyVirtualMachineConfigurationAssignment_contentManagedIdentity(t *testing.T) {
+	data := acceptance.BuildTestData(t, "azurerm_policy_virtual_machine_configuration_assignment", "test")
+	r := PolicyVirtualMachineConfigurationAssignmentResource{}
+
+	data.ResourceTest(t, r, []acceptance.TestStep{
+		{
+			Config: r.contentManagedIdentity(data),
+			Check: acceptance.ComposeTestCheckFunc(
+				check.That(data.ResourceName).ExistsInAzure(r),
+			),
+		},
+		data.ImportStep(),
+	})
+}
+
 func (r PolicyVirtualMachineConfigurationAssignmentResource) Exists(ctx context.Context, client *clients.Client, state *pluginsdk.InstanceState) (*bool, error) {
 	id, err := guestconfigurationassignments.ParseVirtualMachineProviders2GuestConfigurationAssignmentID(state.ID)
 	if err != nil {
@@ -260,4 +275,35 @@ resource "azurerm_policy_virtual_machine_configuration_assignment" "test" {
   }
 }
 `, r.template(data))
+}
+
+func (r PolicyVirtualMachineConfigurationAssignmentResource) contentManagedIdentity(data acceptance.TestData) string {
+	return fmt.Sprintf(`
+%s
+
+resource "azurerm_user_assigned_identity" "test" {
+  name                = "acctestmi-%d"
+  location            = azurerm_resource_group.test.location
+  resource_group_name = azurerm_resource_group.test.name
+}
+
+resource "azurerm_policy_virtual_machine_configuration_assignment" "test" {
+  name               = "WhitelistedApplication"
+  location           = azurerm_windows_virtual_machine.test.location
+  virtual_machine_id = azurerm_windows_virtual_machine.test.id
+
+  configuration {
+    version                  = "1.1.1.1"
+    assignment_type          = "ApplyAndAutoCorrect"
+    content_hash             = upper("db4d5cd43c59c756f9beb1f029c858bc341587bf75332288270a26493565f058")
+    content_uri              = "https://testcontenturi/package"
+    content_managed_identity = azurerm_user_assigned_identity.test.id
+
+    parameter {
+      name  = "[InstalledApplication]bwhitelistedapp;Name"
+      value = "NotePad,sql"
+    }
+  }
+}
+`, r.template(data), data.RandomInteger)
 }

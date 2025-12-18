@@ -48,6 +48,11 @@ func dataSourcePolicyVirtualMachineConfigurationAssignment() *pluginsdk.Resource
 				Computed: true,
 			},
 
+			"content_managed_identity": {
+				Type:     pluginsdk.TypeString,
+				Computed: true,
+			},
+
 			"assignment_hash": {
 				Type:     pluginsdk.TypeString,
 				Computed: true,
@@ -104,7 +109,7 @@ func dataSourcePolicyVirtualMachineConfigurationAssignmentRead(d *pluginsdk.Reso
 			d.Set("latest_report_id", pointer.From(props.LatestReportId))
 			d.Set("last_compliance_status_checked", pointer.From(props.LastComplianceStatusChecked))
 
-			contentHash, contentUri := dataSourceFlattenGuestConfigurationAssignment(props.GuestConfiguration)
+			contentHash, contentUri, contentManagedIdentity := dataSourceFlattenGuestConfigurationAssignment(props.GuestConfiguration)
 
 			if contentHash != nil {
 				d.Set("content_hash", contentHash)
@@ -113,14 +118,18 @@ func dataSourcePolicyVirtualMachineConfigurationAssignmentRead(d *pluginsdk.Reso
 			if contentUri != nil {
 				d.Set("content_uri", contentUri)
 			}
+
+			if contentManagedIdentity != nil {
+				d.Set("content_managed_identity", contentManagedIdentity)
+			}
 		}
 	}
 	return nil
 }
 
-func dataSourceFlattenGuestConfigurationAssignment(input *guestconfigurationassignments.GuestConfigurationNavigation) (*string, *string) {
+func dataSourceFlattenGuestConfigurationAssignment(input *guestconfigurationassignments.GuestConfigurationNavigation) (*string, *string, *string) {
 	if input == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	var contentHash *string
@@ -131,6 +140,10 @@ func dataSourceFlattenGuestConfigurationAssignment(input *guestconfigurationassi
 	if input.ContentUri != nil {
 		contentUri = input.ContentUri
 	}
+	var contentManagedIdentity *string
+	if input.ContentManagedIdentity != nil {
+		contentManagedIdentity = input.ContentManagedIdentity
+	}
 
-	return contentHash, contentUri
+	return contentHash, contentUri, contentManagedIdentity
 }
